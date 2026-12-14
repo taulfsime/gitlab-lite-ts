@@ -285,10 +285,8 @@ export class Gitlab {
       `/projects/${projectId}/repository/commits/${encodeURIComponent(sha)}`
     );
 
-    if (!resp?.ok) {
-      console.error(
-        `Error fetching commit ${sha}${resp ? ` (HTTP ${resp.status})` : ''}`
-      );
+    if (!resp) {
+      console.error(`Error fetching commit ${sha}`);
       return null;
     }
 
@@ -468,7 +466,11 @@ export class Gitlab {
         params
       );
 
-      // console.log(params, result);
+      // an error response (404, 401, ...) is no data: callers get null
+      if (!result.ok) {
+        console.error(`Error fetching data: HTTP ${result.status} ${path}`);
+        return null;
+      }
 
       return result;
     } catch (error) {
