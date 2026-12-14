@@ -10,32 +10,48 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 23
+          node-version: 24
       - run: npm ci
       - run: npm run format:check
   types-compile:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 23
+          node-version: 24
       - run: npm ci
       - run: npm run types:check
+  test:
+    runs-on: ubuntu-latest
 
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
+  # publishes through npm trusted publishing, with no token: the package's
+  # trusted publisher on npmjs.com names this repo and this file (lint.yml).
+  # Node 24 comes with npm 11, which trusted publishing needs (11.5.1 or newer)
   deploy:
-    needs: [code-format, types-compile]
+    needs: [code-format, types-compile, test]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 23
+          node-version: 24
           registry-url: 'https://registry.npmjs.org/'
       - run: npm ci
       - run: npm run build
@@ -49,5 +65,3 @@ jobs:
       - name: Publish if not published
         if: steps.check_version.outputs.published_version == ''
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
