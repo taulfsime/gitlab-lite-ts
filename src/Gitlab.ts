@@ -76,14 +76,75 @@ type gitlab_filter_pipeline_t = {
   sha?: string;
 };
 
-type gitlab_merge_request_t = {
+type gitlab_filter_merge_request_t = {
+  state?: gitlab_merge_request_state_t;
+  order_by?: 'created_at' | 'updated_at';
+  sort?: 'asc' | 'desc';
+  scope?:
+    | 'created_by_me'
+    | 'assigned_to_me'
+    | 'all'
+    | 'created-by-me'
+    | 'assigned-to-me';
+  author_id?: number;
+  assignee_id?: number;
+  reviewer_id?: number;
+  labels?: string;
+  milestone?: string;
+  search?: string;
+  source_branch?: string;
+  target_branch?: string;
+  draft?: boolean;
+  wip?: 'yes' | 'no';
+  per_page?: number;
+  page?: number;
+};
+
+type gitlab_filter_issue_t = {
+  state?: gitlab_issue_state_t;
+  order_by?: 'created_at' | 'updated_at' | 'priority' | 'due_date';
+  sort?: 'asc' | 'desc';
+  scope?:
+    | 'created_by_me'
+    | 'assigned_to_me'
+    | 'all'
+    | 'created-by-me'
+    | 'assigned-to-me';
+  author_id?: number;
+  assignee_id?: number;
+  labels?: string;
+  milestone?: string;
+  search?: string;
+  confidential?: boolean;
+  issue_type?: 'issue' | 'incident' | 'test_case';
+  per_page?: number;
+  page?: number;
+};
+
+type gitlab_merge_request_state_t = 'opened' | 'closed' | 'locked' | 'merged';
+
+export type gitlab_merge_request_t = {
   id: number;
   iid: number;
-  name: string;
+  title: string;
+  description: string;
+  state: gitlab_merge_request_state_t;
+  created_at: string;
+  updated_at: string;
+  merged_at: string | null;
+  closed_at: string | null;
+  target_branch: string;
+  source_branch: string;
+  author: gitlab_author_t;
+  assignees: gitlab_author_t[];
+  reviewers: gitlab_author_t[];
   project_id: number;
-  state: 'opened';
   draft: boolean;
+  work_in_progress: boolean;
   sha: string;
+  merge_status: string;
+  web_url: string;
+  labels: string[];
 };
 
 type gitlab_items_return_t<T> = {
@@ -91,6 +152,43 @@ type gitlab_items_return_t<T> = {
   totalPages: number;
   totalItems: number;
   items: T[];
+};
+
+type gitlab_issue_state_t = 'opened' | 'closed';
+
+export type gitlab_issue_t = {
+  id: number;
+  iid: number;
+  project_id: number;
+  title: string;
+  description: string;
+  state: gitlab_issue_state_t;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  labels: string[];
+  author: gitlab_author_t;
+  assignees: gitlab_author_t[];
+  assignee: gitlab_author_t | null;
+  web_url: string;
+  time_stats: {
+    time_estimate: number;
+    total_time_spent: number;
+    human_time_estimate: string | null;
+    human_total_time_spent: string | null;
+  };
+  confidential: boolean;
+  discussion_locked: boolean;
+  issue_type: string;
+  severity: string;
+  due_date: string | null;
+  milestone: {
+    id: number;
+    title: string;
+    description: string;
+    state: string;
+    due_date: string | null;
+  } | null;
 };
 
 type gitlab_author_t = {
@@ -162,6 +260,33 @@ export class Gitlab {
     return this.requestItems<gitlab_job_t>(`${url}?${query}`);
   }
 
+  getMergeRequests(
+    projectId: number,
+    filter: gitlab_filter_merge_request_t = {}
+  ): Promise<gitlab_items_return_t<gitlab_merge_request_t>> {
+    const query = filterToQuery(filter);
+
+    return this.requestItems<gitlab_merge_request_t>(
+      `/projects/${projectId}/merge_requests?${query}`
+    );
+  }
+
+  async getMergeRequest(
+    projectId: number,
+    mergeRequestIId: number
+  ): Promise<gitlab_merge_request_t | null> {
+    const resp = await this.doRequest(
+      `/projects/${projectId}/merge_requests/${mergeRequestIId}`
+    );
+
+    if (!resp) {
+      console.error(`Error fetching merge request ${mergeRequestIId}`);
+      return null;
+    }
+
+    return resp.json();
+  }
+
   listPipelinesByMergeRequest(
     projectId: number,
     mergeRequestIId: number,
@@ -212,6 +337,33 @@ export class Gitlab {
       'PUT',
       { body }
     );
+  }
+
+  getIssues(
+    projectId: number,
+    filter: gitlab_filter_issue_t = {}
+  ): Promise<gitlab_items_return_t<gitlab_issue_t>> {
+    const query = filterToQuery(filter);
+
+    return this.requestItems<gitlab_issue_t>(
+      `/projects/${projectId}/issues?${query}`
+    );
+  }
+
+  async getIssue(
+    projectId: number,
+    issueIId: number
+  ): Promise<gitlab_issue_t | null> {
+    const resp = await this.doRequest(
+      `/projects/${projectId}/issues/${issueIId}`
+    );
+
+    if (!resp) {
+      console.error(`Error fetching issue ${issueIId}`);
+      return null;
+    }
+
+    return resp.json();
   }
 
   async getArtifact(
@@ -296,7 +448,9 @@ function formatPath(path: string): string {
   return path.replace(/^\/+/, '');
 }
 
-function filterToQuery(filter: Record<string, string | number>): string {
+function filterToQuery(
+  filter: Record<string, string | number | boolean | undefined>
+): string {
   const query = new URLSearchParams();
 
   for (const [key, value] of Object.entries(filter)) {
