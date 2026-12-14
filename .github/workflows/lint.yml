@@ -37,8 +37,10 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # publishes through npm trusted publishing, with no token: the package's
-  # trusted publisher on npmjs.com names this repo and this file (lint.yml).
+  # stages the new version through npm trusted publishing, with no token: the
+  # package's trusted publisher on npmjs.com names this repo and this file
+  # (lint.yml). It is released once approved with 2FA on npmjs.com or by
+  # `npm stage approve <id>` (npm's recommendation: CI alone never releases).
   # Node 24 comes with npm 11, which trusted publishing needs (11.5.1 or newer)
   deploy:
     needs: [code-format, types-compile, test]
@@ -62,6 +64,6 @@ jobs:
           PKG_NAME=$(node -p "require('./package.json').name")
           PUBLISHED=$(npm view $PKG_NAME@$VERSION version || echo "")
           echo "published_version=$PUBLISHED" >> $GITHUB_OUTPUT
-      - name: Publish if not published
+      - name: Stage if not published
         if: steps.check_version.outputs.published_version == ''
-        run: npm publish --access public
+        run: npm stage publish . --access public
