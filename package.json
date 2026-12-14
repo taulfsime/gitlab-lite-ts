@@ -1,6 +1,6 @@
 {
   "name": "@taulfsime/gitlab-lite-ts",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "A minimalistic, type-safe Typescript library for GitLab API interactions.",
   "license": "MIT",
   "author": "taulfsime",
@@ -34,11 +34,12 @@
     "format:check": "prettier . --check",
     "format": "prettier . --write --list-different",
     "types:check": "tsc --noEmit",
-    "build": "rm -rf dist && tsc"
+    "build": "rm -rf dist && tsc",
+    "test": "node --test \"tests/**/*.test.ts\""
   },
   "devDependencies": {
-    "@types/node": "^24.5.2",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
   }
 }
