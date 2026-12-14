@@ -246,7 +246,7 @@ export class Gitlab {
 
   constructor(token: string, gitlabUrl: string) {
     this.token = token;
-    this.gitlabUrl = formatPath(gitlabUrl);
+    this.gitlabUrl = gitlabUrl.replace(/\/+$/, '');
   }
 
   getPipelines(
